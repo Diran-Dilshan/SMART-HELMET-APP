@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class EditProfilePage extends StatefulWidget {
   final String name;
@@ -110,6 +111,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
           .set(updateData, SetOptions(merge: true));
 
       debugPrint('✅ Firestore updated successfully');
+
+      // Update emergency contact in accident detection (Firebase Realtime Database)
+      if (_emergencyContactController.text.trim() != widget.emergencyContact) {
+        try {
+          // Update family_number in accident_detection
+          await FirebaseDatabase.instance
+              .ref('smartHelmet/accident_detection/family_number')
+              .set(_emergencyContactController.text.trim());
+          
+          // Also update in smartHelmet root level if needed
+          await FirebaseDatabase.instance
+              .ref('smartHelmet/family_number')
+              .set(_emergencyContactController.text.trim());
+          
+          debugPrint('✅ Emergency contact updated in accident detection and smartHelmet');
+        } catch (e) {
+          debugPrint('⚠️ Failed to update accident detection family number: $e');
+        }
+      }
 
       // Update display name in Firebase Auth if name changed
       if (_nameController.text.trim() != user.displayName) {
@@ -243,15 +263,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-/*************  ✨ Windsurf Command ⭐  *************/
-  /// Called when the user is about to leave the page.
-  ///
-  /// If there are unsaved changes, a dialog will pop up asking
-  /// if the user wants to discard them. If the user chooses to
-  /// discard, `true` is returned. Otherwise, `false` is returned.
-  ///
-  /// If there are no unsaved changes, `true` is immediately returned.
-
   Future<bool> _onWillPop() async {
     if (!_hasChanges) return true;
 
@@ -303,206 +314,198 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     return shouldPop ?? false;
   }
+
   void _safePop() {
-  if (!mounted) return;
-  Navigator.pop(context);
-}
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
 
   @override
-/*************  ✨ Windsurf Command ⭐  *************/
-/// Builds the UI for the Edit Profile page.
-///
-/// This page allows users to edit their personal information,
-/// emergency contact, vehicle information, and smart helmet ID.
-///
-/// If the user has unsaved changes, a confirmation dialog
-/// will appear before discarding the changes.
-
   Widget build(BuildContext context) {
-  return PopScope(
-  canPop: false,
-  onPopInvokedWithResult: (didPop, result) {
-    if (didPop) return;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
 
-    _onWillPop().then((shouldPop) {
-      if (shouldPop && context.mounted) {
-        Navigator.pop(context);
-      }
-    });
-  },
-    child: Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFF5F7FA), Colors.white],
+        _onWillPop().then((shouldPop) {
+          if (shouldPop && context.mounted) {
+            Navigator.pop(context);
+          }
+        });
+      },
+      child: Scaffold(
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFF5F7FA), Colors.white],
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Stack(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+          child: SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(
+                            child: Stack(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                                    ),
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF667eea)
+                                            .withValues(alpha: 0.4),
+                                        blurRadius: 20,
+                                        offset: const Offset(0, 10),
+                                      ),
+                                    ],
                                   ),
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF667eea)
-                                          .withValues(alpha: 0.4),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
-                                ),
-                                child: CircleAvatar(
-                                  radius: 50,
-                                  backgroundColor: Colors.white,
-                                  child: Text(
-                                    widget.name.isNotEmpty
-                                        ? widget.name[0].toUpperCase()
-                                        : 'U',
-                                    style: const TextStyle(
-                                      fontSize: 42,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF667eea),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (_hasChanges)
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: Colors.orange,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                          color: Colors.white, width: 3),
-                                    ),
-                                    child: const Icon(
-                                      Icons.edit_rounded,
-                                      color: Colors.white,
-                                      size: 18,
+                                  child: CircleAvatar(
+                                    radius: 50,
+                                    backgroundColor: Colors.white,
+                                    child: Text(
+                                      widget.name.isNotEmpty
+                                          ? widget.name[0].toUpperCase()
+                                          : 'U',
+                                      style: const TextStyle(
+                                        fontSize: 42,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF667eea),
+                                      ),
                                     ),
                                   ),
                                 ),
-                            ],
+                                if (_hasChanges)
+                                  Positioned(
+                                    bottom: 0,
+                                    right: 0,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.orange,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: Colors.white, width: 3),
+                                      ),
+                                      child: const Icon(
+                                        Icons.edit_rounded,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 32),
+                          const SizedBox(height: 32),
 
-                        _buildSectionTitle(
-                            'Personal Information', Icons.person_rounded),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          controller: _nameController,
-                          label: 'Full Name',
-                          icon: Icons.person_outline_rounded,
-                          hint: 'Enter your full name',
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Name is required';
-                            }
-                            if (value.trim().length < 3) {
-                              return 'Name must be at least 3 characters';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          controller: _phoneController,
-                          label: 'Phone Number',
-                          icon: Icons.phone_rounded,
-                          hint: 'Enter your phone number',
-                          keyboardType: TextInputType.phone,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Phone number is required';
-                            }
-                            if (value.trim().length < 10) {
-                              return 'Enter a valid phone number (min 10 digits)';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 28),
-
-                        _buildSectionTitle(
-                            'Emergency Contact', Icons.emergency_rounded),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          controller: _emergencyContactController,
-                          label: 'Emergency Contact Number',
-                          icon: Icons.contact_emergency_rounded,
-                          hint: 'Enter emergency contact',
-                          keyboardType: TextInputType.phone,
-                          helperText:
-                              'This contact will be notified in case of emergencies',
-                          validator: (value) {
-                            if (value != null && value.trim().isNotEmpty) {
-                              if (value.trim().length < 10) {
-                                return 'Enter a valid phone number';
+                          _buildSectionTitle(
+                              'Personal Information', Icons.person_rounded),
+                          const SizedBox(height: 16),
+                          _buildTextField(
+                            controller: _nameController,
+                            label: 'Full Name',
+                            icon: Icons.person_outline_rounded,
+                            hint: 'Enter your full name',
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Name is required';
                               }
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 28),
+                              if (value.trim().length < 3) {
+                                return 'Name must be at least 3 characters';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          _buildTextField(
+                            controller: _phoneController,
+                            label: 'Phone Number',
+                            icon: Icons.phone_rounded,
+                            hint: 'Enter your phone number',
+                            keyboardType: TextInputType.phone,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Phone number is required';
+                              }
+                              if (value.trim().length < 10) {
+                                return 'Enter a valid phone number (min 10 digits)';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 28),
 
-                        _buildSectionTitle(
-                            'Vehicle Information', Icons.motorcycle_rounded),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          controller: _vehicleNumberController,
-                          label: 'Vehicle Number',
-                          icon: Icons.directions_bike_rounded,
-                          hint: 'e.g., ABC-1234',
-                          textCapitalization:
-                              TextCapitalization.characters,
-                          helperText: 'Vehicle registration number',
-                        ),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          controller: _helmetIdController,
-                          label: 'Helmet ID',
-                          icon: Icons.shield_rounded,
-                          hint: 'Enter your smart helmet ID',
-                          helperText:
-                              'The unique ID of your smart helmet device',
-                        ),
-                        const SizedBox(height: 32),
+                          _buildSectionTitle(
+                              'Emergency Contact', Icons.emergency_rounded),
+                          const SizedBox(height: 16),
+                          _buildTextField(
+                            controller: _emergencyContactController,
+                            label: 'Emergency Contact Number',
+                            icon: Icons.contact_emergency_rounded,
+                            hint: 'Enter emergency contact',
+                            keyboardType: TextInputType.phone,
+                            helperText:
+                                'This contact will be notified in case of emergencies',
+                            validator: (value) {
+                              if (value != null && value.trim().isNotEmpty) {
+                                if (value.trim().length < 10) {
+                                  return 'Enter a valid phone number';
+                                }
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 28),
 
-                        _buildGradientButton(
-                          onPressed: _isSaving ? null : _saveProfile,
-                          text: 'Save Changes',
-                          icon: Icons.save_rounded,
-                          isLoading: _isSaving,
-                          hasChanges: _hasChanges,
-                        ),
-                        const SizedBox(height: 12),
+                          _buildSectionTitle(
+                              'Vehicle Information', Icons.motorcycle_rounded),
+                          const SizedBox(height: 16),
+                          _buildTextField(
+                            controller: _vehicleNumberController,
+                            label: 'Vehicle Number',
+                            icon: Icons.directions_bike_rounded,
+                            hint: 'e.g., ABC-1234',
+                            textCapitalization:
+                                TextCapitalization.characters,
+                            helperText: 'Vehicle registration number',
+                          ),
+                          const SizedBox(height: 16),
+                          _buildTextField(
+                            controller: _helmetIdController,
+                            label: 'Helmet ID',
+                            icon: Icons.shield_rounded,
+                            hint: 'Enter your smart helmet ID',
+                            helperText:
+                                'The unique ID of your smart helmet device',
+                          ),
+                          const SizedBox(height: 32),
 
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
+                          _buildGradientButton(
+                            onPressed: _isSaving ? null : _saveProfile,
+                            text: 'Save Changes',
+                            icon: Icons.save_rounded,
+                            isLoading: _isSaving,
+                            hasChanges: _hasChanges,
+                          ),
+                          const SizedBox(height: 12),
+
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
                               onPressed: _isSaving
                                   ? null
                                   : () async {
@@ -513,41 +516,38 @@ class _EditProfilePageState extends State<EditProfilePage> {
                                         _safePop();
                                       }
                                     },
-
-                            icon: const Icon(Icons.cancel_rounded),
-                            label: const Text(
-                              'Cancel',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                              icon: const Icon(Icons.cancel_rounded),
+                              label: const Text(
+                                'Cancel',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.grey[700],
-                              side: BorderSide(
-                                  color: Colors.grey[300]!, width: 2),
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.grey[700],
+                                side: BorderSide(
+                                    color: Colors.grey[300]!, width: 2),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
-
-
+    );
+  }
 
   Widget _buildHeader() {
     return Container(
